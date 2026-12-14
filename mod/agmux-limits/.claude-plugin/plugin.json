@@ -1,0 +1,1 @@
+{ "name": "agmux-limits", "version": "0.1.0", "description": "Writes your Claude session (5-hour) and weekly usage limits to ~/.agmux/limits.json for the agmux sidebar bar" }

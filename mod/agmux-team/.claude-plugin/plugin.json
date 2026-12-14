@@ -1,0 +1,7 @@
+{
+  "name": "agmux-team",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "agmux team: each chat's role and team rules, a hard gate on deploy/push/live-DB/delete without the user's own yes, and a log of chat-to-chat messages",
+  "types": "./types/index.d.ts"
+}

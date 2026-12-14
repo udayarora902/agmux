@@ -1,0 +1,13 @@
+{
+  "name": "agmux",
+  "version": "0.4.0",
+  "description": "Claude Code chats side by side in one terminal — a cmux-style grid on tmux, with a sidebar, notification rings and restore.",
+  "type": "module",
+  "bin": { "agmux": "bin/agmux" },
+  "scripts": {
+    "build": "bun build src/cli.ts --target=bun --minify --outfile dist/agmux.js",
+    "test": "bun test",
+    "screens": "bun test/screens.ts"
+  },
+  "license": "MIT"
+}

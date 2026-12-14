@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# agmux — Claude Code chats side by side in one terminal.
+# Fast path: `agmux` with a session already running attaches straight away (no Bun startup).
+S="${AGMUX_SOCKET:-agmux}"
+if [ $# -eq 0 ] && tmux -L "$S" has-session -t =agmux 2>/dev/null; then
+  case "${TMUX:-}" in */"$S",*) exec tmux -L "$S" switch-client -t =agmux ;; esac
+  TMUX= exec tmux -L "$S" attach-session -t =agmux
+fi
+SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+BUN="$(command -v bun 2>/dev/null || echo "$HOME/.bun/bin/bun")"
+# the bundled build loads faster and uses ~5MB less RAM; fall back to sources if they're newer
+JS="$DIR/dist/agmux.js"
+if [ -f "$JS" ]; then
+  for f in "$DIR"/src/*.ts; do [ "$f" -nt "$JS" ] && { JS="$DIR/src/cli.ts"; break; }; done
+else JS="$DIR/src/cli.ts"; fi
+exec "$BUN" "$JS" "$@"

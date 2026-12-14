@@ -1,0 +1,12 @@
+
+
+
+               agmux
+               Claude Code chats, side by side.
+
+               ＋  Add a chat               a
+               ⌕  Find a chat by name       /
+               ⌂  New chat in a folder…     n
+               ↻  Restore last 4 chats     r
+
+               Inside a chat, press Ctrl-b then the key.

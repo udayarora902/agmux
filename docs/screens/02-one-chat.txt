@@ -1,0 +1,40 @@
+── agmux  1 chat──────────────────┬─┌── 1 Alpha search pass  /…/work/alpha · feat-search ─────────────────────────────────────────────────────── × ─┐─
+                                  │ │fake claude --dangerously-skip-permissions --resume 11111111-aaaa in /var/folders/w3/pn_8jyf96wz9z8qlb47271fh00│
+▌ 1 Alpha search pass           × │ │00gn/T/agmux-screens-GgXeDC/work/alpha                                                                         │
+    reply from Alpha search pass  │ │AGMUX_PANE=1                                                                                                   │
+    feat-search · /…/work/alpha   │ │TRUECOLOR=1                                                                                                    │
+                                  │ │                                                                                                               │
+ ＋ Add chat                   a  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+                                  │ │                                                                                                               │
+ ──────────────────────────────── │ │                                                                                                               │
+ a add  x close  u reopen  z zoom │ │                                                                                                               │
+ e name  / find  n new  1-9 go    │ │                                                                                                               │
+ in a chat: Ctrl-b + key · right-…│ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────┘

@@ -1,0 +1,40 @@
+── agmux  6 chats─────────────────┬─┌── 1 Alpha search pass   ● needs you  Claude need… × ─┐─┌── 4 New chat  /…/work/beta ────────────────────── × ─┐─
+                                  │ │fake claude --dangerously-skip-permissions --resume 11│ │fake claude --dangerously-skip-permissions in /var/fol│
+▌ 1 Alpha search pass        1  × │ │111111-aaaa in /var/folders/w3/pn_8jyf96wz9z8qlb47271f│ │ders/w3/pn_8jyf96wz9z8qlb47271fh0000gn/T/agmux-screens│
+▌   ● needs you · Claude needs yo…│ │h0000gn/T/agmux-screens-GgXeDC/work/alpha             │ │-GgXeDC/work/beta                                     │
+▌   feat-search · /…/work/alpha   │ │AGMUX_PANE=1                                          │ │AGMUX_PANE=1                                          │
+                                  │ │TRUECOLOR=1                                           │ │TRUECOLOR=1                                           │
+  2 Alpha deploy                × │ │                                                      │ │                                                      │
+    working…                      │ │                                                      │ │                                                      │
+    feat-search · /…/work/alpha   │ │                                                      │ │                                                      │
+                                  │ │                                                      │ │                                                      │
+▌ 3 Beta notify stage        1  × │ │                                                      │ │                                                      │
+▌   ✓ done · Pushed be 12b36ad to…│ │                                                      │ │                                                      │
+▌   /…/work/beta                  │ └──────────────────────────────────────────────────────┘ └──────────────────────────────────────────────────────┘
+                                  │
+  4 New chat                    × │ ┌── 2 Alpha deploy  working…  /…/work/alpha · feat… × ─┐ ┌── 5 New chat  /…/work/alpha · feat-search ─────── × ─┐
+    new chat — say hello          │ │fake claude --dangerously-skip-permissions --resume 22│ │fake claude --dangerously-skip-permissions in /var/fol│
+    /…/work/beta                  │ │222222-bbbb in /var/folders/w3/pn_8jyf96wz9z8qlb47271f│ │ders/w3/pn_8jyf96wz9z8qlb47271fh0000gn/T/agmux-screens│
+                                  │ │h0000gn/T/agmux-screens-GgXeDC/work/alpha             │ │-GgXeDC/work/alpha                                    │
+  5 New chat                    × │ │AGMUX_PANE=1                                          │ │AGMUX_PANE=1                                          │
+    new chat — say hello          │ │TRUECOLOR=1                                           │ │TRUECOLOR=1                                           │
+    feat-search · /…/work/alpha   │ │                                                      │ │                                                      │
+                                  │ │                                                      │ │                                                      │
+▌ 6 New chat                    × │ │                                                      │ │                                                      │
+    new chat — say hello          │ │                                                      │ │                                                      │
+    /…/work/beta                  │ │                                                      │ │                                                      │
+                                  │ └──────────────────────────────────────────────────────┘ └──────────────────────────────────────────────────────┘
+ ＋ Add chat                   a  │
+                                  │
+                                  │ ┌── 3 Beta notify stage  ✓ done  /…/work/beta ───── × ─┐ ┌── 6 New chat  /…/work/beta ────────────────────── × ─┐
+                                  │ │fake claude --dangerously-skip-permissions --resume 33│ │fake claude --dangerously-skip-permissions in /var/fol│
+                                  │ │333333-cccc in /var/folders/w3/pn_8jyf96wz9z8qlb47271f│ │ders/w3/pn_8jyf96wz9z8qlb47271fh0000gn/T/agmux-screens│
+                                  │ │h0000gn/T/agmux-screens-GgXeDC/work/beta              │ │-GgXeDC/work/beta                                     │
+                                  │ │AGMUX_PANE=1                                          │ │AGMUX_PANE=1                                          │
+                                  │ │TRUECOLOR=1                                           │ │TRUECOLOR=1                                           │
+                                  │ │                                                      │ │                                                      │
+                                  │ │                                                      │ │                                                      │
+ ──────────────────────────────── │ │                                                      │ │                                                      │
+ a add  x close  u reopen  z zoom │ │                                                      │ │                                                      │
+ e name  / find  n new  1-9 go    │ └──────────────────────────────────────────────────────┘ └──────────────────────────────────────────────────────┘
+ in a chat: Ctrl-b + key · right-…│

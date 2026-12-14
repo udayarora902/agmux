@@ -1,0 +1,23 @@
+── agmux  0 chats─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                      agmux
+                                                      Claude Code chats, side by side.
+
+                                                      ＋  Add a chat               a
+                                                      ⌕  Find a chat by name       /
+                                                      ⌂  New chat in a folder…     n
+
+                                                      Inside a chat, press Ctrl-b then the key.

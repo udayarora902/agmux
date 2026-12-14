@@ -1,0 +1,34 @@
+
+▌ 1 Search quality pass    2  ×
+▌   ● needs you · Claude needs …
+▌   api-dev · ~/…/api-server…
+
+▌ 2 Billing order ops         ×
+    working…
+    billing-dev · ~/Documents/LaFet…
+
+▌ 3 Notify stage 3         1  ×
+▌   ✓ done · Pushed be 12b36ad …
+▌   feat-notify · ~/…/backend-n…
+
+  4 Voice typing tool         ×
+    Whisper model swapped to sm…
+    main · ~/…/Projects/wisprfl…
+
+ ＋ Add chat                 a
+
+
+
+
+
+
+
+
+
+
+
+
+ ──────────────────────────────
+ a add  x close  u reopen  z zo…
+ e name  / find  n new  1-9 go
+ in a chat: Ctrl-b + key · righ…

@@ -1,0 +1,40 @@
+── agmux  3 chats─────────────────┬─┌── 1 Alpha search pass   ● needs you  Claude needs your… × ─┐─┌── 2 Alpha deploy  working…  /…/work/alpha … × ─┐─
+                                  │ │fake claude --dangerously-skip-permissions --resume 11111111│ │fake claude --dangerously-skip-permissions --res│
+▌ 1 Alpha search pass        1  × │ │-aaaa in /var/folders/w3/pn_8jyf96wz9z8qlb47271fh0000gn/T/ag│ │ume 22222222-bbbb in /var/folders/w3/pn_8jyf96wz│
+▌   ● ne╭─ Add chat ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮DC/work/│
+▌   feat│ › ▏Search all chats                                                                                                       5 of 5 │        │
+        │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │        │
+▌ 2 Alph│▌ ⌂  New chat in folder…   tab                                                                                                    │        │
+    work│     Alpha search pass                                                                 open  /…/work/alpha                     1m │        │
+    feat│     Billing dashboard redesign                                                       never  /…/work/beta                      2m │        │
+        │     Beta live elsewhere                                                          elsewhere  /…/work/beta                      5m │        │
+▌ 3 Beta│     Alpha deploy                                                                      open  /…/work/alpha                    30m │        │
+▌   ✓ do│     Beta notify stage                                                                 open  /…/work/beta                      2h │        │
+▌   /…/w│                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+ ＋ Add │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │────────┘
+        │                                                                                                                                  │
+        │                                                                                                                                  │bet… × ─┐
+        │                                                                                                                                  │ns --res│
+        │                                                                                                                                  │8jyf96wz│
+        │                                                                                                                                  │DC/work/│
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │                                                                                                                                  │        │
+        │ ↑↓ move  ⏎ add  tab folders  esc close   · “elsewhere” = open in another terminal: ⏎ moves it here                               │        │
+        ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯        │
+                                  │ │                                                            │ │                                                │
+ ──────────────────────────────── │ │                                                            │ │                                                │
+ a add  x close  u reopen  z zoom │ │                                                            │ │                                                │
+ e name  / find  n new  1-9 go    │ │                                                            │ └────────────────────────────────────────────────┘
+ in a chat: Ctrl-b + key · right-…│ └────────────────────────────────────────────────────────────┘
