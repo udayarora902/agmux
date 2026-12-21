@@ -7,7 +7,7 @@ import { idleToClose, loadConfig, isKept, setKept, IDLE_CLOSE_MIN, type Pane } f
 
 const chat = (id: string, o: Partial<Pane> = {}): Pane => ({
   id, role: "chat", sid: `sid-${id}`, title: id, cwd: "/w", state: "idle", ring: false, unread: 0, msg: "", seq: 1, forPane: "",
-  active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "", nick: "", ...o,
+  active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "", nick: "", hidden: false, ...o,
 });
 const now = 10_000_000;
 const old = (ids: string[]) => new Map(ids.map((i) => [i, now - 36 * 60_000]));

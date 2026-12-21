@@ -257,7 +257,7 @@ describe("sidebar view", () => {
 
 describe("0.4: cards, nicknames, recently closed", () => {
   const pane = (o: any): any => ({ id: "%1", role: "chat", sid: "s", title: "Chat", cwd: "/x", state: "idle", ring: false, unread: 0, msg: "",
-    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "~/x", nick: "", ...o });
+    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "~/x", nick: "", hidden: false, ...o });
   const m = (chats: any[], extra = {}): any => ({ chats, activeId: "", sidebarActive: false, cursor: 0, saved: 0, scroll: 0, ...extra });
   const text = (v: { rows: { spans: any[] }[] }, w: number) => v.rows.map((r) => TX.plain(r.spans, w)).join("\n");
 
@@ -387,7 +387,7 @@ describe("nickname prompt template", () => {
 
 describe("drag to reorder", () => {
   const pane = (o: any): any => ({ id: "%1", role: "chat", sid: "s", title: "Chat", cwd: "/x", state: "idle", ring: false, unread: 0, msg: "",
-    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "~/x", nick: "", ...o });
+    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "~/x", nick: "", hidden: false, ...o });
   test("the chat it would land on gets a ▶ marker while dragging", () => {
     const chats = [pane({ id: "%1", title: "One", seq: 1 }), pane({ id: "%2", title: "Two", seq: 2 })];
     const v = V.render({ chats, activeId: "", sidebarActive: true, cursor: 0, saved: 0, scroll: 0, dragging: "%2", dropOver: "%1" } as any, 34, 30);
@@ -425,4 +425,60 @@ describe("usage limit bars", () => {
     expect(V.limitRows(m(undefined), 34, now)).toEqual([]);
     expect(V.limitRows(m([]), 34, now)).toEqual([]);
   });
+});
+
+describe("hide", () => {
+  const pane = (o: any): any => ({ id: "%1", role: "chat", sid: "s", title: "Chat", cwd: "/x", state: "idle", ring: false, unread: 0, msg: "",
+    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "~/x", nick: "", hidden: false, ...o });
+  const m = (chats: any[], extra = {}): any => ({ chats, activeId: "", sidebarActive: false, cursor: 0, saved: 0, scroll: 0, ...extra });
+  const text = (v: { rows: { spans: any[] }[] }, w: number) => v.rows.map((r) => TX.plain(r.spans, w)).join("\n");
+
+  test("the hidden flag is read from tmux; shownOf / hiddenOf split the chats", () => {
+    const F = "\x1f";
+    const row = (id: string, seq: number, hidden: string) => [id, "chat", "s" + id, "T", "/x", "idle", "", "", "", seq, "", "0", "0", "1", "0", "0", "80", "20", "1", "", "", "", hidden].join(F);
+    const ps = ST.parsePanes([row("%1", 1, "1"), row("%2", 2, ""), row("%3", 3, "")].join("\n"));
+    expect(ps.map((p) => p.hidden)).toEqual([true, false, false]);
+    expect(ST.shownOf(ps).map((p) => p.id)).toEqual(["%2", "%3"]);
+    expect(ST.hiddenOf(ps).map((p) => p.id)).toEqual(["%1"]);
+    expect(ST.chatsOf(ps)).toHaveLength(3); // still open: counts for limits, restore, "running elsewhere"
+  });
+
+  test("the sidebar lists hidden chats with their state; a click unhides", () => {
+    const h = [pane({ id: "%7", title: "Deploy run", state: "working" }), pane({ id: "%8", title: "Search", state: "needs", ring: true })];
+    const v = V.render(m([pane({ id: "%1", title: "Visible" })], { hidden: h }), 36, 44);
+    const t = text(v, 36);
+    expect(t).toContain("Hidden · 2 running");
+    expect(t).toMatch(/◌ Deploy run\s+working…/);
+    expect(t).toMatch(/◌ Search\s+● needs you/);
+    const y = v.rows.findIndex((r) => TX.plain(r.spans, 36).includes("◌ Search"));
+    expect(V.hit(v.regions, 5, y)).toEqual({ do: "unhide", pane: "%8" });
+  });
+
+  test("the action bar has a Hide button for the target chat", () => {
+    const v = V.render(m([pane({ id: "%1", title: "Visible" })], { activeId: "%1" }), 36, 44);
+    const y = v.rows.findIndex((r) => TX.plain(r.spans, 36).includes("◌ Hide"));
+    expect(y).toBeGreaterThan(0);
+    const x = TX.plain(v.rows[y].spans, 36).indexOf("◌ Hide");
+    expect(V.hit(v.regions, x, y)).toEqual({ do: "hide", pane: "%1" });
+  });
+
+  test("with every chat hidden, the empty sidebar still lists them", () => {
+    const v = V.render(m([], { hidden: [pane({ id: "%9", title: "Background job" })] }), 40, 40);
+    const t = text(v, 40);
+    expect(t).toContain("Add a chat");
+    expect(t).toContain("◌ Background job");
+    const y = v.rows.findIndex((r) => TX.plain(r.spans, 40).includes("◌ Background job"));
+    expect(V.hit(v.regions, 12, y)).toEqual({ do: "unhide", pane: "%9" });
+  });
+});
+
+test("hide: a narrow (20-col) sidebar still shows Hide, with a shorter Keep label", () => {
+  const p: any = { id: "%1", role: "chat", sid: "s", title: "Chat", cwd: "/x", state: "idle", ring: false, unread: 0, msg: "",
+    seq: 1, forPane: "", active: false, dead: false, pid: 1, left: 0, top: 0, width: 80, height: 20, floating: true, branch: "", folder: "", nick: "", hidden: false };
+  const v = V.render({ chats: [p], activeId: "%1", sidebarActive: false, cursor: 0, saved: 0, scroll: 0 } as any, 20, 40);
+  const y = v.rows.findIndex((r) => TX.plain(r.spans, 20).includes("◌ Hide"));
+  expect(y).toBeGreaterThan(0);
+  expect(TX.plain(v.rows[y].spans, 20)).toContain("⚐ Keep ");
+  expect(V.hit(v.regions, TX.plain(v.rows[y].spans, 20).indexOf("◌ Hide"), y)).toEqual({ do: "hide", pane: "%1" });
+  expect(V.hit(v.regions, 3, y)).toEqual({ do: "keep", pane: "%1" });
 });

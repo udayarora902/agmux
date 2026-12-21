@@ -6,7 +6,7 @@ import { C } from "./tmuxconf";
 import { unhash, label, type Pane, type Closed } from "./state";
 
 export type Action =
-  | { do: "focus"; pane: string } | { do: "close"; pane: string } | { do: "nick"; pane: string } | { do: "zoom"; pane: string } | { do: "keep"; pane: string } | { do: "confirm"; pane: string } | { do: "cancel" }
+  | { do: "focus"; pane: string } | { do: "close"; pane: string } | { do: "nick"; pane: string } | { do: "zoom"; pane: string } | { do: "keep"; pane: string } | { do: "hide"; pane: string } | { do: "unhide"; pane: string } | { do: "confirm"; pane: string } | { do: "cancel" }
   | { do: "add" } | { do: "folder" } | { do: "search" } | { do: "restore" } | { do: "reopen"; sid?: string } | { do: "forget"; sid: string } | { do: "forgetAll" };
 
 export interface Region { y: number; x0: number; x1: number; action: Action }
@@ -14,6 +14,7 @@ export interface Row { spans: Span[]; fill?: Style }
 
 export interface Model {
   chats: Pane[];          // in grid order
+  hidden?: Pane[];        // hidden chats: still running, off the grid
   activeId: string;       // tmux's active pane
   sidebarActive: boolean; // the sidebar itself has focus → show the keyboard cursor
   cursor: number;
@@ -57,9 +58,19 @@ function actionBar(m: Model, w: number, y: number): { rows: Row[]; regions: Regi
     x += bw + 1;
   }
   const kept = !!m.kept?.has(c.id);
-  const keep = btn(kept ? " ⚑ Kept open " : " ⚐ Keep open ");
-  regions.push({ y: y + 2, x0: 1, x1: 1 + width(keep[0]), action: { do: "keep", pane: c.id } });
-  return { rows: [{ spans: [[" "], [`${n} `, S.accent], [name, S.title]] }, { spans }, { spans: [[" "], kept ? [keep[0], { fg: C.ink, bg: C.work }] : keep] }], regions };
+  const hideW = width(" ◌ Hide ");
+  const long = kept ? " ⚑ Kept open " : " ⚐ Keep open ";
+  // a narrow sidebar: shorter Keep label so Hide still fits on the row
+  const keep = btn(1 + width(long) + 1 + hideW <= w ? long : kept ? " ⚑ Kept " : " ⚐ Keep ");
+  const kw = width(keep[0]);
+  regions.push({ y: y + 2, x0: 1, x1: 1 + kw, action: { do: "keep", pane: c.id } });
+  const row3: Span[] = [[" "], kept ? [keep[0], { fg: C.ink, bg: C.work }] : keep];
+  const hide = btn(" ◌ Hide ");
+  if (1 + kw + 1 + width(hide[0]) <= w) {
+    regions.push({ y: y + 2, x0: 2 + kw, x1: 2 + kw + width(hide[0]), action: { do: "hide", pane: c.id } });
+    row3.push([" "], hide);
+  }
+  return { rows: [{ spans: [[" "], [`${n} `, S.accent], [name, S.title]] }, { spans }, { spans: row3 }], regions };
 }
 
 export interface Limit { kind: string; percentUsed: number; resetsAt?: string }
@@ -158,11 +169,20 @@ function chatRows(c: Pane, n: number, w: number, m: Model, y: number, compact: b
 export const FOOTER: Span[][] = [
   [[" a ", S.muted], ["add  ", S.faint], ["x ", S.muted], ["close  ", S.faint], ["u ", S.muted], ["reopen  ", S.faint], ["z ", S.muted], ["zoom", S.faint]],
   [[" e ", S.muted], ["rename  ", S.faint], ["/ ", S.muted], ["find  ", S.faint], ["n ", S.muted], ["new  ", S.faint], ["1-9 ", S.muted], ["go", S.faint]],
-  [[" in a chat: ", S.faint], ["Ctrl-b", S.muted], [" + key", S.faint]],
+  [[" h ", S.muted], ["hide  ", S.faint], ["in a chat: ", S.faint], ["Ctrl-b", S.muted], [" + key", S.faint]],
 ];
+
+/** One hidden chat: "◌ name   ● needs you". The row brings it back onto the grid. */
+function hiddenRow(c: Pane, w: number): Span[] {
+  const st: Span = c.dead ? ["stopped", { fg: "#e07a7a" }] : c.ring || c.state === "needs" ? [c.state === "done" ? "✓ done" : "● needs you", S.accentBold]
+    : c.state === "working" ? ["working…", S.work] : c.state === "done" ? ["✓ done", S.accent] : ["idle", S.faint];
+  const name = truncate(label(c) || "chat", Math.max(4, w - 6 - width(st[0])));
+  return [["  ◌ ", c.ring ? S.accent : S.muted], [name, S.text], [" ".repeat(Math.max(1, w - 4 - width(name) - width(st[0]) - 1))], st, [" "]];
+}
 
 export function render(m: Model, w: number, h: number): { rows: Row[]; regions: Region[] } {
   if (!m.chats.length) return renderEmpty(m, w, h);
+  const hidden = m.hidden ?? [];
   const lim = limitRows(m, w);
   const rows: Row[] = lim.length ? [...lim, { spans: [] }] : [{ spans: [] }];
   const regions: Region[] = [];
@@ -182,7 +202,16 @@ export function render(m: Model, w: number, h: number): { rows: Row[]; regions: 
   if (m.chats.length > fit) rows.splice(rows.length - 1, 1, { spans: [["   ", {}], [`${scroll + 1}–${Math.min(m.chats.length, scroll + fit)} of ${m.chats.length} · scroll`, S.faint]] });
   regions.push({ y: rows.length, x0: 0, x1: w, action: { do: "add" } });
   rows.push({ spans: [[" ＋ ", S.accent], ["Add chat", S.text], [" ".repeat(Math.max(1, w - 15))], ["a ", S.faint]] });
-  // recently closed fills the space the chat list doesn't need (never pushes chats off screen)
+  // hidden chats, then recently closed, fill the space the chat list doesn't need (never pushing chats off screen)
+  const hroom = h - footerH - flashH - rows.length - 2;
+  if (hidden.length && hroom >= 1) {
+    rows.push({ spans: [] });
+    rows.push({ spans: [[` Hidden · ${hidden.length} running`, S.faint]] });
+    for (const c of hidden.slice(0, Math.min(8, hroom))) {
+      regions.push({ y: rows.length, x0: 0, x1: w, action: { do: "unhide", pane: c.id } });
+      rows.push({ spans: hiddenRow(c, w) });
+    }
+  }
   const recent = m.recent ?? [];
   const room = h - footerH - flashH - rows.length - 2;
   if (recent.length && room >= 1) {
@@ -215,6 +244,10 @@ function renderEmpty(m: Model, w: number, h: number): { rows: Row[]; regions: Re
     { spans: [["⌕  ", S.muted], ["Find a chat by name       ", S.text], ["/", S.faint]], action: { do: "search" } },
     { spans: [["⌂  ", S.muted], ["New chat in a folder…     ", S.text], ["n", S.faint]], action: { do: "folder" } },
   ];
+  for (const [i, c] of (m.hidden ?? []).entries()) {
+    if (i === 0) block.push({ spans: [] }, { spans: [[`Hidden · ${m.hidden!.length} running`, S.faint]] });
+    block.push({ spans: hiddenRow(c, 36), action: { do: "unhide", pane: c.id } });
+  }
   if (m.saved) block.push({ spans: [["↻  ", S.muted], [`Restore last ${m.saved === 1 ? "chat" : m.saved + " chats"}`.padEnd(25), S.text], ["r", S.faint]], action: { do: "restore" } });
   const recent = (m.recent ?? []).slice(0, 5);
   if (recent.length) {

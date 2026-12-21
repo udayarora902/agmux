@@ -7,7 +7,7 @@ import { tmux, hasSession, sh } from "./tmux";
 import { SESSION, SOCKET, AGMUX_HOME, EVENTS_DIR, BIN, ROOT, claudeArgs, claudeBin, shortPath } from "./paths";
 import { teamName, safeName } from "./team";
 import { layoutString, baseLayoutString, cardArea, cardRects, sideWidth, type Rect } from "./layout";
-import { PANE_FORMAT, parsePanes, chatsOf, saveOpenSet, loadOpenSet, stateOptions, loadConfig, isNeverOpen, unhash, label, cleanNick,
+import { PANE_FORMAT, parsePanes, chatsOf, shownOf, hiddenOf, saveOpenSet, loadOpenSet, stateOptions, loadConfig, isNeverOpen, unhash, label, cleanNick,
   loadNicks, setNick, loadRecent, pushRecent, dropRecent, loadSideWidth, type Pane, type Closed } from "./state";
 import { liveElsewhere, gitBranch, findChat, type Chat } from "./sessions";
 import { applyFocus } from "./hooks";
@@ -55,8 +55,12 @@ export function ensureSession(cols = 200, rows = 50): boolean {
 
 /** Re-apply the layout: [sidebar | backdrop] tiled, every chat a floating card on top. */
 export function reflow(force = false): void {
-  // The CLI and the sidebar both re-flow; two at once can each add a backdrop or apply a stale
-  // width. One at a time, across processes (a lock dir; a stale one from a crash is taken after 2s).
+  withLayoutLock(() => reflowLocked(force));
+}
+
+/** The CLI and the sidebar both change the layout; two at once can each add a backdrop or apply a
+ *  stale width. One at a time, across processes (a lock dir; a stale one from a crash is taken after 2s). */
+function withLayoutLock<R>(fn: () => R): R {
   const lock = path.join(AGMUX_HOME, `reflow-${SOCKET}.lock`);
   const until = Date.now() + 2000;
   try { fs.mkdirSync(AGMUX_HOME, { recursive: true }); } catch {}
@@ -66,14 +70,14 @@ export function reflow(force = false): void {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
   }
-  try { reflowLocked(force); } finally { try { fs.rmdirSync(lock); } catch {} }
+  try { return fn(); } finally { try { fs.rmdirSync(lock); } catch {} }
 }
 
 function reflowLocked(force: boolean): void {
   let panes = listPanes();
   const side = panes.find((p) => p.role === "sidebar");
   if (!side) return;
-  const chats = chatsOf(panes);
+  const chats = shownOf(panes); // hidden chats live in their own background windows
   const w = tmux("display", "-p", "-t", T, "#{window_width} #{window_height}").out.split(" ");
   const [W, H] = [+w[0], +w[1]];
   // numbers + count are shown in headers; cheap to refresh every time
@@ -85,7 +89,7 @@ function reflowLocked(force: boolean): void {
     if (tmux("display", "-p", "-t", T, "#{window_zoomed_flag}").out === "1") tmux("resize-pane", "-Z", "-t", T);
     for (const c of tiled) tmux("break-pane", "-W", "-d", "-s", c.id, "-x", "40", "-y", "10", "-X", "0", "-Y", "0");
     panes = listPanes();
-    chats.splice(0, chats.length, ...chatsOf(panes));
+    chats.splice(0, chats.length, ...shownOf(panes));
     force = true;
   }
   let backdrop = panes.find((p) => p.role === "backdrop");
@@ -141,7 +145,7 @@ function placeCard(c: Pane, r: Rect): void {
 /** One 3×1 floating, process-less pane per chat, sitting on the right end of its card's top edge. */
 export function placeCloseButtons(zoom = ""): void {
   const panes = listPanes();
-  const chats = new Map(chatsOf(panes).filter((c) => !zoom || c.id === zoom).map((c) => [c.id, c]));
+  const chats = new Map(shownOf(panes).filter((c) => !zoom || c.id === zoom).map((c) => [c.id, c]));
   const buttons = panes.filter((p) => p.role === "close");
   const have = new Map<string, Pane>();
   for (const b of buttons) {
@@ -287,7 +291,7 @@ export function resolveChat(key: string): Pane | null {
   const panes = listPanes();
   if (key === "0") return panes.find((p) => p.role === "sidebar") ?? null;
   const chats = chatsOf(panes);
-  if (/^\d+$/.test(key)) return chats[+key - 1] ?? null;
+  if (/^\d+$/.test(key)) return shownOf(panes)[+key - 1] ?? null;
   if (key.startsWith("%")) return panes.find((p) => p.id === key) ?? null;
   return chats.find((c) => c.sid === key || c.sid.startsWith(key)) ?? null;
 }
@@ -460,7 +464,7 @@ export function reopen(sid?: string): AddResult {
 
 /** Put chat `paneId` at position `to` (0-based) in the grid; everything else keeps its order. */
 export function moveChat(paneId: string, to: number): boolean {
-  const chats = chatsOf(listPanes());
+  const chats = shownOf(listPanes());
   const from = chats.findIndex((c) => c.id === paneId);
   if (from < 0) return false;
   const dest = Math.max(0, Math.min(chats.length - 1, to));
@@ -472,4 +476,60 @@ export function moveChat(paneId: string, to: number): boolean {
   persist(); // restore brings them back in this order
   tmux("set-buffer", "-b", "agmux-ev", "order"); // the sidebar redraws on this
   return true;
+}
+
+// ---- hide / unhide ------------------------------------------------------------------------
+// A hidden chat moves to a background window of the same session: claude keeps running and
+// keeps ringing (the sidebar lists it under Hidden), it just isn't on the grid. Unhide moves it
+// back as a card. The pane, and so the process, is never restarted.
+
+/** Hide a chat from the grid; it keeps running. */
+export function hideChat(paneId: string): { ok: boolean; message: string } {
+  return withLayoutLock(() => {
+    const panes = listPanes();
+    const c = chatsOf(panes).find((p) => p.id === paneId);
+    if (!c) return { ok: false, message: `no chat in pane ${paneId}` };
+    const title = unhash(label(c)) || "chat";
+    if (c.hidden) return { ok: true, message: `“${title}” is already hidden` };
+    // flag it first: a re-flow running in between then leaves it alone instead of laying it out
+    tmux("set", "-p", "-t", c.id, "@agmux_hidden", "1");
+    if (tmux("show", "-wqv", "-t", T, ZOOM).out === c.id) tmux("set", "-wu", "-t", T, ZOOM);
+    for (const b of panes) if (b.role === "close" && b.forPane === c.id) tmux("kill-pane", "-t", b.id);
+    const r = tmux("break-pane", "-d", "-s", c.id, "-n", "agmux-hidden", "-P", "-F", "#{window_id}");
+    if (!r.ok) { tmux("set", "-pu", "-t", c.id, "@agmux_hidden"); return { ok: false, message: `tmux: ${r.err}` }; }
+    tmux("set", "-w", "-t", r.out.trim(), "remain-on-exit", "on"); // a clean exit is filed under Recently closed, like on the grid
+    reflowLocked(true);
+    return { ok: true, message: `hid “${title}”: it keeps running · Hidden in the sidebar brings it back` };
+  });
+}
+
+/** Bring a hidden chat back onto the grid and focus it. */
+export function unhideChat(paneId: string, focus = true): { ok: boolean; message: string } {
+  const r = withLayoutLock(() => {
+    const panes = listPanes();
+    const c = hiddenOf(panes).find((p) => p.id === paneId);
+    if (!c) return { ok: false, message: "that chat isn't hidden" };
+    const title = unhash(label(c)) || "chat";
+    // into the grid's window next to a tiled pane (tmux can't split a floating card), still flagged
+    // so nothing lays it out half-moved; then unflag: the re-flow lifts it into a card
+    const host = panes.find((p) => p.role === "backdrop") ?? panes.find((p) => p.role === "sidebar");
+    if (!host) return { ok: false, message: "agmux sidebar is missing — run `agmux doctor`" };
+    const j = tmux("join-pane", "-d", "-h", "-s", c.id, "-t", host.id);
+    if (!j.ok) return { ok: false, message: `tmux: ${j.err}` };
+    tmux("set", "-pu", "-t", c.id, "@agmux_hidden");
+    reflowLocked(true);
+    return { ok: true, message: `“${title}” is back` };
+  });
+  if (r.ok && focus) focusPane(paneId);
+  return r;
+}
+
+/** A hidden chat by position in the Hidden list ("1"), pane id, session id or name; none → the newest. */
+export function resolveHidden(key = ""): Pane | null {
+  const hidden = hiddenOf(listPanes());
+  if (!key) return hidden[hidden.length - 1] ?? null;
+  if (/^h?\d+$/i.test(key)) return hidden[+key.replace(/^h/i, "") - 1] ?? null; // "2" or "h2", as `agmux ls` shows
+  const k = key.toLowerCase();
+  return hidden.find((c) => c.id === key || c.sid === key || c.sid.startsWith(key)) ??
+    hidden.find((c) => unhash(label(c)).toLowerCase().includes(k)) ?? null;
 }

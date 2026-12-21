@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Control, q, tmux } from "./tmux";
 import { EVENTS_DIR, BIN, SESSION, AGMUX_HOME, SOCKET } from "./paths";
-import { PANE_FORMAT, parsePanes, chatsOf, stateOptions, loadOpenSet, unhash, label, dropRecent, clearRecent, loadConfig, idleToClose, isKept, setKept, type Pane } from "./state";
+import { PANE_FORMAT, parsePanes, chatsOf, shownOf, hiddenOf, stateOptions, loadOpenSet, unhash, label, dropRecent, clearRecent, loadConfig, idleToClose, isKept, setKept, type Pane } from "./state";
 let prevChats = new Map<string, Pane>(); // to notice chats that ended on their own (/exit)
 const deadSeen = new Set<string>(); // dead chats whose reason we already read out of tmux
 const lastSeen = new Map<string, number>(); // chat pane → last event, or last time you went into / out of it
@@ -88,7 +88,7 @@ async function sync() {
       // a chat that ended cleanly (exit 0) is kept as a dead pane for us: file it under Recently closed, remove it
       for (const c of chatsOf(panes)) if (c.dead && (await ctl.cmd(`display -p -t ${q(c.id)} '#{pane_dead_status}'`)).out.trim() === "0") { grid.closeChat(c.id, true); again = true; }
       if (again) continue;
-      const chats = chatsOf(panes);
+      const chats = shownOf(panes);
       const active = panes.find((p) => p.active && !p.floating) ?? panes.find((p) => p.active);
       const side = panes.find((p) => p.role === "sidebar");
       if (side && side.width > 0 && side.height > 0) paneSize = { w: side.width, h: side.height };
@@ -115,7 +115,8 @@ async function sync() {
           Object.assign(active, n);
         }
       }
-      model.chats = chatsOf(panes);
+      model.chats = shownOf(panes);
+      model.hidden = hiddenOf(panes);
       { const cfg = loadConfig(); model.kept = new Set(model.chats.filter((c) => isKept(cfg, c)).map((c) => c.id)); }
       for (const c of model.chats) if (!lastSeen.has(c.id)) lastSeen.set(c.id, Date.now());
       for (const id of lastSeen.keys()) if (!model.chats.some((c) => c.id === id)) lastSeen.delete(id);
@@ -128,10 +129,10 @@ async function sync() {
         await setOpts(c.id, stateOptions({ msg: why }));
         flash(`“${unhash(label(c)) || "chat"}” stopped${why ? ": " + why : ""}`);
       }
-      const now = new Map(model.chats.map((c) => [c.id, c]));
+      const now = new Map(chatsOf(panes).map((c) => [c.id, c])); // hidden chats are still open
       let gone = false;
       for (const [id, c] of prevChats) if (!now.has(id)) { grid.rememberClosed(c); gone = true; }
-      if (gone || !model.recent || prevChats.size !== now.size) model.recent = grid.recentClosed(model.chats);
+      if (gone || !model.recent || prevChats.size !== now.size) model.recent = grid.recentClosed(chatsOf(panes));
       prevChats = now;
       model.activeId = active?.id ?? "";
       if (active?.role === "chat") model.lastChat = active.id;
@@ -211,7 +212,8 @@ async function drainEvents() {
       if (now - fs.statSync(p).mtimeMs > 3600_000) fs.unlinkSync(p);
     }
   } catch {}
-  model.chats = chatsOf(panes);
+  model.chats = shownOf(panes);
+  model.hidden = hiddenOf(panes);
   draw();
   settle();
 }
@@ -238,6 +240,8 @@ function act(a: Action | null) {
     case "focus": model.confirm = undefined; grid.focusPane(a.pane); break;
     case "nick": grid.askNick(a.pane); break;
     case "zoom": grid.toggleZoom(a.pane); break;
+    case "hide": { const r = grid.hideChat(a.pane); flash(r.message); break; }
+    case "unhide": { const r = grid.unhideChat(a.pane); if (!r.ok) flash(r.message); break; }
     case "keep": {
       const c = model.chats.find((x) => x.id === a.pane);
       if (!c) break;
@@ -298,6 +302,8 @@ function onKey(k: string) {
     case "x": case "\x7f": if (cur) act({ do: "close", pane: cur.id }); break;
     case "z": if (cur) grid.toggleZoom(cur.id); break;
     case "p": if (cur) act({ do: "keep", pane: cur.id }); break;
+    case "h": if (cur) act({ do: "hide", pane: cur.id }); break;
+    case "H": { const h = model.hidden ?? []; if (h.length) act({ do: "unhide", pane: h[h.length - 1].id }); break; }
     case "q": { const c = grid.humanClient(); if (c) tmux("detach-client", "-t", c); break; }
     default:
       if (/^[1-9]$/.test(k)) { const c = model.chats[+k - 1]; if (c) act({ do: "focus", pane: c.id }); }
@@ -376,7 +382,7 @@ async function idleSweep() {
   if (!(cfg.idleCloseMinutes > 0)) return;
   const all = await listPanes();
   const active = all.find((p) => p.active)?.id ?? "";
-  for (const c of idleToClose(chatsOf(all), lastSeen, Date.now(), cfg.idleCloseMinutes, active, (x) => isKept(cfg, x))) {
+  for (const c of idleToClose(shownOf(all), lastSeen, Date.now(), cfg.idleCloseMinutes, active, (x) => isKept(cfg, x))) {
     const r = grid.closeChat(c.id);
     if (r.ok) { lastSeen.delete(c.id); flash(`closed “${unhash(label(c)) || "chat"}”: idle ${cfg.idleCloseMinutes}m · u reopens`); }
   }
@@ -401,6 +407,18 @@ async function wakeSweep() {
     const r = grid.addChat({ sid, fresh, cwd: t.memberCwd(team, m), title: m.name, prompt: t.wakePrompt(m.name, waiting) });
     flash(r.ok ? `started ${m.name}: ${waiting} message(s) waiting` : `couldn't start ${m.name}: ${r.message}`);
   }
+}
+
+// ---- keep the server reachable ----------------------------------------------------------
+// macOS deletes files in /tmp that haven't been touched for days, tmux's socket included: the grid
+// keeps working but no agmux command can reach it any more. tmux re-creates its socket on SIGUSR1.
+let sockInfo: { path: string; pid: number } | null = null;
+async function socketSweep() {
+  if (!sockInfo) {
+    const [p, pid] = (await ctl.cmd(`display -p '#{socket_path} #{pid}'`)).out.trim().split(" ");
+    if (p && +pid > 0) sockInfo = { path: p, pid: +pid };
+  }
+  if (sockInfo && !fs.existsSync(sockInfo.path)) { try { process.kill(sockInfo.pid, "SIGUSR1"); } catch {} }
 }
 
 // ---- the kanban board starts with agmux ---------------------------------------------------
@@ -452,6 +470,8 @@ export function runSidebar() {
   drainEvents(); // anything that arrived while the sidebar was down
   setInterval(() => { idleSweep().catch(() => {}); }, 60_000);
   setInterval(() => { wakeSweep().catch(() => {}); }, 15_000);
+  setInterval(() => { socketSweep().catch(() => {}); }, 10_000);
+  socketSweep().catch(() => {});
   wakeSweep().catch(() => {});
   startKanban().catch(() => {});
 }

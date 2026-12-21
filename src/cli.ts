@@ -44,13 +44,16 @@ function needSession(): boolean {
 
 function printOpen(json: boolean) {
   if (!hasSession()) { console.log(json ? "[]" : c(A.f, "agmux isn't running — `agmux` starts it")); return; }
-  const chats = chatsOf(grid.listPanes());
-  if (json) { console.log(JSON.stringify(chats.map((x, i) => ({ n: i + 1, pane: x.id, sid: x.sid, title: unhash(x.title), nick: unhash(x.nick), cwd: x.cwd, branch: x.branch, state: x.state, ring: x.ring, unread: x.unread, message: unhash(x.msg) })), null, 2)); return; }
-  if (!chats.length) { console.log(c(A.f, "no open chats — `agmux add <n|query>` or press a in the sidebar")); return; }
-  chats.forEach((x, i) => {
+  const all = chatsOf(grid.listPanes());
+  const chats = all.filter((x) => !x.hidden), hidden = all.filter((x) => x.hidden);
+  if (json) { console.log(JSON.stringify([...chats, ...hidden].map((x, i) => ({ n: x.hidden ? null : i + 1, hidden: x.hidden, pane: x.id, sid: x.sid, title: unhash(x.title), nick: unhash(x.nick), cwd: x.cwd, branch: x.branch, state: x.state, ring: x.ring, unread: x.unread, message: unhash(x.msg) })), null, 2)); return; }
+  if (!all.length) { console.log(c(A.f, "no open chats — `agmux add <n|query>` or press a in the sidebar")); return; }
+  const row = (n: string, x: (typeof all)[number]) => {
     const st = x.ring ? c(A.ac, x.state === "needs" ? "● needs you" : "✓ done") : c(A.m, x.state);
-    console.log(`${c(A.ac, String(i + 1).padStart(2))}  ${c(A.b, label(x).slice(0, 44).padEnd(44))}  ${st.padEnd(tty ? 24 : 12)} ${c(A.f, [x.branch, shortPath(x.cwd, 34)].filter(Boolean).join(" · "))}`);
-  });
+    console.log(`${c(A.ac, n.padStart(2))}  ${c(A.b, label(x).slice(0, 44).padEnd(44))}  ${st.padEnd(tty ? 24 : 12)} ${c(A.f, [x.branch, shortPath(x.cwd, 34)].filter(Boolean).join(" · "))}`);
+  };
+  chats.forEach((x, i) => row(String(i + 1), x));
+  if (hidden.length) { console.log(c(A.f, `hidden · still running · \`agmux unhide <n>\``)); hidden.forEach((x, i) => row(`h${i + 1}`, x)); }
 }
 
 function printAll(query: string, limit: number, json: boolean) {
@@ -119,6 +122,8 @@ const HELP = `${c(A.b, "agmux")} — Claude Code chats side by side
   ${c(A.ac, "agmux reopen")} [sid]        reopen the last closed chat  · ${c(A.ac, "agmux recent")} lists them
   ${c(A.ac, "agmux nick")} <n> <name>     nickname a chat (empty clears) — shown instead of its title
   ${c(A.ac, "agmux keep")} <n> [--off]    keep chat n open: idle chats close after 35 min, kept ones never
+  ${c(A.ac, "agmux hide")} <n>            take chat n off the grid; it keeps running (sidebar: Hidden)
+  ${c(A.ac, "agmux unhide")} [n|name]     bring a hidden chat back (none given: the last one hidden)
   ${c(A.ac, "agmux zoom")} <n>            one chat over the whole grid (again to go back)
   ${c(A.ac, "agmux hooks")} install|uninstall|status   Claude Code hooks → notification rings
   ${c(A.ac, "agmux team")}               the team (~/.agmux/team.json): roles, who reports to whom, open or closed
@@ -132,7 +137,7 @@ const HELP = `${c(A.b, "agmux")} — Claude Code chats side by side
   ${c(A.ac, "agmux doctor")}             check everything
   ${c(A.ac, "agmux notify")} --pane %N --event Notification --message "…"   ring a pane by hand
   ${c(A.ac, "agmux kill")}               end the session (closes every chat)
-${c(A.f, "In the grid: a add · x close · u reopen · e nickname · p keep open · z zoom · 1-9 jump · / find · n new · q detach · Ctrl-b + key inside a chat · right-click a card for its menu")}`;
+${c(A.f, "In the grid: a add · x close · u reopen · e nickname · p keep open · h hide · H unhide · z zoom · 1-9 jump · / find · n new · q detach · Ctrl-b + key inside a chat · right-click a card for its menu")}`;
 
 async function main() {
   const { pos, opt } = parse(process.argv.slice(2));
@@ -209,6 +214,24 @@ async function main() {
       const r = grid.nickname(p.id, opt.name !== undefined ? String(opt.name === true ? "" : opt.name) : pos.slice(2).join(" "));
       if (opt.name !== undefined) grid.message(r.message); else console.log(r.ok ? c(A.ac, "✓ ") + r.message : "✗ " + r.message);
       return;
+    }
+    case "hide": {
+      // agmux hide <n> · --pane %3 (Ctrl-b h): off the grid, still running
+      if (!hasSession()) { console.error("agmux isn't running"); process.exit(1); }
+      const p = grid.resolveChat((opt.pane as string) || pos[1] || "");
+      if (!p || p.role !== "chat") { if (opt.ui) grid.message("focus a chat first, then h"); else console.error("usage: agmux hide <n>   (n from the sidebar)"); process.exit(1); }
+      const r = grid.hideChat(p.id);
+      if (opt.ui) grid.message(r.message); else console.log(r.ok ? c(A.ac, "✓ ") + r.message : "✗ " + r.message);
+      process.exit(r.ok ? 0 : 1);
+    }
+    case "unhide": case "show": {
+      // agmux unhide [n|name] — no argument: the most recently hidden
+      if (!hasSession()) { console.error("agmux isn't running"); process.exit(1); }
+      const p = grid.resolveHidden(pos.slice(1).join(" "));
+      if (!p) { if (opt.ui) grid.message("no hidden chats"); else console.error(pos[1] ? `no hidden chat “${pos.slice(1).join(" ")}” — see \`agmux ls\`` : "no hidden chats"); process.exit(1); }
+      const r = grid.unhideChat(p.id);
+      if (opt.ui) { if (!r.ok) grid.message(r.message); } else console.log(r.ok ? c(A.ac, "✓ ") + r.message : "✗ " + r.message);
+      process.exit(r.ok ? 0 : 1);
     }
     case "keep": case "pin": {
       const p = grid.resolveChat(pos[1] ?? "");

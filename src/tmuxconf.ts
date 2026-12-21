@@ -48,6 +48,7 @@ function menu(bin: string): string {
     `"Focus" f { select-pane -t = } ` +
     `"Nickname…" e { run-shell -b "${bin} nick --pane #{pane_id} --ask" } ` +
     `"Zoom / unzoom" z { run-shell -b "${bin} zoom --pane #{pane_id}" } ` +
+    `"Hide (keeps running)" h { run-shell -b "${bin} hide --pane #{pane_id} --ui" } ` +
     `"" ` +
     `"Close" x { run-shell -b "${bin} close --pane #{pane_id} --ui" }`;
 }
@@ -109,6 +110,8 @@ export function confText(bin = BIN): string {
     `bind -n M-a ${popup("", "Add chat")}`,
     `bind -n M-z run-shell -b "${bin} zoom --pane #{pane_id}"`,
     `bind z run-shell -b "${bin} zoom --pane #{pane_id}"`,
+    `bind h run-shell -b "${bin} hide --pane #{pane_id} --ui"`,
+    `bind H run-shell -b "${bin} unhide --ui"`,
     // rename from anywhere: Alt-e, or double-click a card's title bar (plain e would type into Claude)
     `bind -n M-e run-shell -b "${bin} nick --pane #{pane_id} --ask"`,
     // macOS terminals that don't treat Option as Meta send these characters for Option+key;

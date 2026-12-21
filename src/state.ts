@@ -20,13 +20,14 @@ export interface Pane extends PaneState {
   branch: string;
   folder: string;
   nick: string;      // the owner's name for the chat; shown instead of the title
+  hidden: boolean;   // hidden: still running, in a background window, off the grid
 }
 
 const F = "\x1f"; // unit separator: titles can contain anything else
 export const PANE_FORMAT = [
   "#{pane_id}", "#{@agmux_role}", "#{@agmux_sid}", "#{@agmux_title}", "#{@agmux_cwd}", "#{@agmux_state}",
   "#{@agmux_ring}", "#{@agmux_unread}", "#{@agmux_msg}", "#{@agmux_seq}", "#{@agmux_for}", "#{pane_active}",
-  "#{pane_dead}", "#{pane_pid}", "#{pane_left}", "#{pane_top}", "#{pane_width}", "#{pane_height}", "#{pane_floating_flag}", "#{@agmux_branch}", "#{@agmux_folder}", "#{@agmux_nick}",
+  "#{pane_dead}", "#{pane_pid}", "#{pane_left}", "#{pane_top}", "#{pane_width}", "#{pane_height}", "#{pane_floating_flag}", "#{@agmux_branch}", "#{@agmux_folder}", "#{@agmux_nick}", "#{@agmux_hidden}",
 ].join(F);
 
 export function parsePanes(out: string): Pane[] {
@@ -36,12 +37,17 @@ export function parsePanes(out: string): Pane[] {
       id: f[0], role: (f[1] || "") as Pane["role"], sid: f[2] || "", title: f[3] || "", cwd: f[4] || "",
       state: (f[5] || "new") as ChatState, ring: f[6] === "1", unread: +f[7] || 0, msg: f[8] || "",
       seq: +f[9] || 0, forPane: f[10] || "", active: f[11] === "1", dead: f[12] === "1", pid: +f[13] || 0,
-      left: +f[14] || 0, top: +f[15] || 0, width: +f[16] || 0, height: +f[17] || 0, floating: f[18] === "1", branch: f[19] || "", folder: f[20] || "", nick: f[21] || "",
+      left: +f[14] || 0, top: +f[15] || 0, width: +f[16] || 0, height: +f[17] || 0, floating: f[18] === "1", branch: f[19] || "", folder: f[20] || "", nick: f[21] || "", hidden: f[22] === "1",
     };
   });
 }
 
+/** Every open chat, hidden ones included (for "is it open?" checks, limits, restore). */
 export const chatsOf = (panes: Pane[]) => panes.filter((p) => p.role === "chat").sort((a, b) => a.seq - b.seq);
+/** The chats on the grid, numbered 1–9 in the sidebar. */
+export const shownOf = (panes: Pane[]) => chatsOf(panes).filter((c) => !c.hidden);
+/** Hidden chats: still running, off the grid. */
+export const hiddenOf = (panes: Pane[]) => chatsOf(panes).filter((c) => c.hidden);
 
 /** tmux `set -p` arguments to persist a pane's state. Values are sanitised to one line. */
 export function stateOptions(s: Partial<PaneState>): [string, string][] {

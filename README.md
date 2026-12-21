@@ -312,6 +312,11 @@ any other tmux sessions are untouched. Never-open chats go in `~/.agmux/config.j
 turns it off): a chat that finished, was seen and sat untouched that long closes into Recently closed
 (`u` reopens it). Unseen (lavender), needs-you and working (mint) chats stay, and so do chats you keep
 open: `p` in the sidebar, the ⚐ Keep open button, or `agmux keep <n>` (`--off` undoes it); they show ⚑.
+To get a chat out of the way without stopping it, hide it: `h` in the sidebar, the ◌ Hide button,
+`Ctrl-b h` inside the chat, its right-click menu, or `agmux hide <n>`. It keeps running in the
+background and is listed under **Hidden** in the sidebar with its state (working, needs you, done);
+hidden chats never close for being idle. Click the row, press `H`, or run `agmux unhide [n|name]` to put
+the same chat back on the grid.
 `"kanban": false` stops agmux starting [claude-code-kanban](https://github.com/NikiforovAll/claude-code-kanban)
 on http://127.0.0.1:3541, where every agmux board shows as a kanban (`agmux task sync` rebuilds it).
 `"team": true` turns on team mode (below); it is off by default, so chats run independently.
